@@ -4,7 +4,7 @@
    - البيانات تُحفظ على الجهاز أولاً (لكل مستخدم نسخة منفصلة)، فالتطبيق يعمل بدون إنترنت.
 */
 const SYNC_KEY='sales_sync_v1';
-const COLLS=['items','customers','invoices','payments','returns','moves'];
+const COLLS=['items','customers','invoices','payments','returns','moves','closings'];
 const CFG=window.SALES_CONFIG||{};
 let syncCfg={url:'',key:'',user:null,viewId:'',viewName:'',state:{}};
 try{Object.assign(syncCfg,JSON.parse(localStorage.getItem(SYNC_KEY)||'{}'))}catch(e){}
@@ -39,7 +39,8 @@ function localRecords(){
   const out={};
   COLLS.forEach(c=>db[c].forEach(r=>{out[c+'/'+r.id]={coll:c,id:r.id,data:clean(c,r)}}));
   out['meta/routes']={coll:'meta',id:'routes',data:db.routes};
-  out['meta/company']={coll:'meta',id:'company',data:{v:db.company,h:db.invHeader||'',f:db.invFooter||''}};
+  out['meta/company']={coll:'meta',id:'company',data:{v:db.company,h:db.invHeader||'',f:db.invFooter||'',d:db.dueDays||30}};
+  out['meta/targets']={coll:'meta',id:'targets',data:db.targets||{}};
   return out;
 }
 function setStatus(t,kind){const el=document.getElementById('syncBtn');if(!el)return;el.textContent=t;el.dataset.k=kind||''}
@@ -73,7 +74,7 @@ async function syncNow(silent){
         const k=row.coll+'/'+row.id;if(row.updated_at>maxTs)maxTs=row.updated_at;
         if(dirtySet.has(k))continue;
         pulled++;
-        if(row.coll==='meta'){if(!row.deleted){if(row.id==='routes')db.routes=Object.assign(blank().routes,row.data);if(row.id==='company'){db.company=row.data.v||'';db.invHeader=row.data.h||'';db.invFooter=row.data.f||''}}}
+        if(row.coll==='meta'){if(!row.deleted){if(row.id==='routes')db.routes=Object.assign(blank().routes,row.data);if(row.id==='company'){db.company=row.data.v||'';db.invHeader=row.data.h||'';db.invFooter=row.data.f||'';db.dueDays=row.data.d||30}if(row.id==='targets')db.targets=row.data||{};}}
         else{const arr=db[row.coll];if(!arr)continue;const i=arr.findIndex(x=>x.id===row.id);
           if(row.deleted){if(i>=0)arr.splice(i,1)}else{if(i>=0)arr[i]=row.data;else arr.push(row.data)}}
         if(row.deleted)delete S.hashes[k];else S.hashes[k]=hashStr(JSON.stringify(clean(row.coll,row.data)));
